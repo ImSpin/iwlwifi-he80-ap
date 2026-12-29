@@ -103,3 +103,16 @@ Expected radio state: `type AP`, `channel 36 (5180 MHz), width: 80 MHz, center1:
 - **`failed to bind DHCP server socket: Address already in use`:** A leftover `dnsmasq` process from an earlier run is still bound to UDP port `67` on `10.42.0.1`. Kill it with `sudo pkill -f /tmp/dnsmasq-ap-temp.pid`, delete `/tmp/dnsmasq-ap-temp.pid`, and run `ap-toggle` again.
 - **Client completes WPA2 handshake then disconnects immediately (no IP):** `ufw` or another firewall is dropping UDP port `67` on the Wi-Fi interface. Confirm `sudo ufw allow in on <iface> to any port 67 proto udp` is enabled and watch live leases with `sudo tcpdump -eni <iface> port 67 or port 68`.
 - **Client gets `10.42.0.x` ("Connected without internet"):** Upstream networks often filter public DNS (`1.1.1.1` / `8.8.8.8`) and only answer their internal resolver. Check `resolvectl dns <uplink>` to verify the IP passed to `dnsmasq`, and set Private DNS (DNS-over-TLS) on the client to **Off** or **Automatic** if port `853` is blocked.
+
+## Contributing / Testing Reports
+
+Reports from other Intel wireless cards (such as AX200, AX201, AX210, or BE200), regulatory regions, and Wi-Fi 6E/7 client devices are welcome via GitHub Issues or pull requests.
+
+When opening a testing report, include:
+
+- **Wireless card & PCI IDs:** `lspci -nnk | grep -iA3 network`
+- **Kernel & `wpa_supplicant` version:** `uname -r` and `wpa_supplicant -v | head -n 1`
+- **Regulatory domain & channel tested:** `country=...`, `frequency=...`, `vht_center_freq1=...`
+- **Observed AP state:** Relevant lines from `iw dev <iface> info` and `/tmp/wpa-ap-temp.log` (scrub any passphrase or SSID you do not want public)
+
+If you have a Wi-Fi 6E or Wi-Fi 7 client and want to test whether `iwlwifi` allows a standalone 6 GHz AP in your region, test with `frequency=5975` (PSC channel `5`), `key_mgmt=SAE`, and `ieee80211w=2` in place of `key_mgmt=WPA-PSK`, then share whether `AP-ENABLED` succeeds or gets blocked by `NO-IR` / `IR-CONCURRENT`.
