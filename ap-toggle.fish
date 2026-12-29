@@ -1,38 +1,34 @@
-function ap-toggle --description 'Toggle temporary 5 GHz 80 MHz Wi-Fi 6 AP (Intel AX211 / iwlwifi)'
+function ap-toggle --description 'Toggle temporary 5 GHz 80 MHz Wi-Fi 6 AP'
     set -l conf /tmp/wpa-ap-temp.conf
     set -l pidfile /tmp/wpa-ap-temp.pid
     set -l logfile /tmp/wpa-ap-temp.log
     set -l dns_pid /tmp/dnsmasq-ap-temp.pid
+    set -l inhibit_pid /tmp/inhibit-ap-temp.pid
     set -l uplink_file /tmp/wpa-ap-temp.uplink
     set -l wifi_file /tmp/wpa-ap-temp.wifi
-    set -l user_cfg "$HOME/.config/ap-toggle/config.fish"
+    set -l user_cfg ~/.config/ap-toggle/config.fish
 
-    if test -f "$user_cfg"
-        source "$user_cfg"
+    if test -f $user_cfg
+        source $user_cfg
     end
-
-    set -l ssid (test -n "$AP_TOGGLE_SSID"; and echo "$AP_TOGGLE_SSID"; or echo "SpaceBridge")
-    set -l psk "$AP_TOGGLE_PSK"
-    set -l country (test -n "$AP_TOGGLE_COUNTRY"; and echo "$AP_TOGGLE_COUNTRY"; or echo "US")
-    set -l freq (test -n "$AP_TOGGLE_FREQ"; and echo "$AP_TOGGLE_FREQ"; or echo "5180")
-    set -l center1 (test -n "$AP_TOGGLE_CENTER_FREQ1"; and echo "$AP_TOGGLE_CENTER_FREQ1"; or echo "5210")
 
     set -l wifi "$AP_TOGGLE_WIFI"
-    if test -z "$wifi"; and test -f "$wifi_file"
-        set wifi (cat "$wifi_file")
+    if test -z "$wifi" -a -f $wifi_file
+        set wifi (cat $wifi_file)
     end
     if test -z "$wifi"
-        set wifi (iw dev 2>/dev/null | awk '$1 == "Interface" { print $2; exit }')
+        set wifi (iw dev | awk '$1 == "Interface" { print $2; exit }')
     end
     if test -z "$wifi"
-        echo "No wireless interface detected. Set AP_TOGGLE_WIFI to override."
+        echo "No wireless interface found."
         return 1
     end
 
     if test -f $pidfile; and sudo kill -0 (cat $pidfile) 2>/dev/null
-        echo "Stopping Wi-Fi 6 AP on $wifi..."
+        echo "Stopping Wi-Fi 6 AP..."
         sudo kill (cat $pidfile) 2>/dev/null
         test -f $dns_pid; and sudo kill (cat $dns_pid) 2>/dev/null
+        test -f $inhibit_pid; and sudo kill (cat $inhibit_pid) 2>/dev/null
         if test -f $uplink_file
             set -l old_eth (cat $uplink_file)
             if command -q ufw; and test -n "$old_eth"
@@ -41,7 +37,7 @@ function ap-toggle --description 'Toggle temporary 5 GHz 80 MHz Wi-Fi 6 AP (Inte
             end
         end
         sleep 0.5
-        sudo rm -f $pidfile $dns_pid $conf $uplink_file $wifi_file /run/wpa_supplicant_ap/$wifi
+        sudo rm -f $pidfile $dns_pid $inhibit_pid $conf $uplink_file $wifi_file /run/wpa_supplicant_ap/$wifi
         sudo nft delete table inet ap_router 2>/dev/null
         sudo ip addr flush dev $wifi 2>/dev/null
         sudo nmcli device set $wifi managed yes
@@ -49,9 +45,29 @@ function ap-toggle --description 'Toggle temporary 5 GHz 80 MHz Wi-Fi 6 AP (Inte
         return 0
     end
 
-    if test -z "$psk"
-        echo "AP_TOGGLE_PSK is not set."
-        echo "Export AP_TOGGLE_PSK (8-63 characters) or define it in $user_cfg."
+    set -l ssid "SpaceBridge"
+    if test -n "$AP_TOGGLE_SSID"
+        set ssid "$AP_TOGGLE_SSID"
+    end
+
+    set -l country "US"
+    if test -n "$AP_TOGGLE_COUNTRY"
+        set country "$AP_TOGGLE_COUNTRY"
+    end
+
+    set -l freq "5180"
+    if test -n "$AP_TOGGLE_FREQ"
+        set freq "$AP_TOGGLE_FREQ"
+    end
+
+    set -l center_freq1 "5210"
+    if test -n "$AP_TOGGLE_CENTER_FREQ1"
+        set center_freq1 "$AP_TOGGLE_CENTER_FREQ1"
+    end
+
+    set -l psk "$AP_TOGGLE_PSK"
+    if test (string length -- "$psk") -lt 8 -o (string length -- "$psk") -gt 63
+        echo "Set AP_TOGGLE_PSK (8-63 characters) in ~/.config/ap-toggle/config.fish or the environment."
         return 1
     end
 
@@ -73,28 +89,12 @@ function ap-toggle --description 'Toggle temporary 5 GHz 80 MHz Wi-Fi 6 AP (Inte
         set upstream_dns "8.8.8.8,1.1.1.1"
     end
 
-    printf '%s\n' \
-        'ctrl_interface=/run/wpa_supplicant_ap' \
-        "country=$country" \
-        'network={' \
-        "    ssid=\"$ssid\"" \
-        '    mode=2' \
-        "    frequency=$freq" \
-        '    ht40=1' \
-        '    vht=1' \
-        '    max_oper_chwidth=1' \
-        "    vht_center_freq1=$center1" \
-        '    he=1' \
-        '    key_mgmt=WPA-PSK' \
-        '    proto=RSN' \
-        '    pairwise=CCMP' \
-        '    group=CCMP' \
-        "    psk=\"$psk\"" \
-        '}' \
-        > $conf
+    printf '%s\n'         'ctrl_interface=/run/wpa_supplicant_ap'         "country=$country"         'network={'         "    ssid=\"$ssid\""         '    mode=2'         "    frequency=$freq"         '    ht40=1'         '    vht=1'         '    max_oper_chwidth=1'         "    vht_center_freq1=$center_freq1"         '    he=1'         '    key_mgmt=WPA-PSK'         '    proto=RSN'         '    pairwise=CCMP'         '    group=CCMP'         "    psk=\"$psk\""         '}'         > $conf
+    chmod 600 $conf
 
     if sudo wpa_supplicant -B -P $pidfile -i $wifi -c $conf -f $logfile
         sleep 2
+        sudo chmod 644 $logfile 2>/dev/null
         if sudo kill -0 (cat $pidfile) 2>/dev/null
             sudo ip addr flush dev $wifi
             sudo ip addr add 10.42.0.1/24 dev $wifi
@@ -110,16 +110,9 @@ function ap-toggle --description 'Toggle temporary 5 GHz 80 MHz Wi-Fi 6 AP (Inte
                 sudo ufw route allow in on $wifi out on $eth >/dev/null 2>&1
                 sudo ufw route allow in on $eth out on $wifi >/dev/null 2>&1
             end
-            sudo dnsmasq \
-                --port=0 \
-                --interface=$wifi \
-                --bind-interfaces \
-                --except-interface=lo \
-                --listen-address=10.42.0.1 \
-                --dhcp-range=10.42.0.10,10.42.0.100,12h \
-                --dhcp-option=option:router,10.42.0.1 \
-                --dhcp-option=option:dns-server,$upstream_dns \
-                --pid-file=$dns_pid
+            sudo dnsmasq                 --port=0                 --interface=$wifi                 --bind-interfaces                 --except-interface=lo                 --listen-address=10.42.0.1                 --dhcp-range=10.42.0.10,10.42.0.100,12h                 --dhcp-option=option:router,10.42.0.1                 --dhcp-option=option:dns-server,$upstream_dns                 --pid-file=$dns_pid
+            sudo systemd-inhibit                 --what=sleep:idle:handle-lid-switch                 --who="ap-toggle"                 --why="5 GHz Wi-Fi 6 AP active"                 --mode=block                 sleep infinity >/dev/null 2>&1 &
+            printf '%s\n' $last_pid | sudo tee $inhibit_pid >/dev/null
             echo "Wi-Fi 6 AP running (SSID: $ssid, iface: $wifi, uplink: $eth, DNS: $upstream_dns). Run ap-toggle again to stop."
             return 0
         end
@@ -127,7 +120,7 @@ function ap-toggle --description 'Toggle temporary 5 GHz 80 MHz Wi-Fi 6 AP (Inte
 
     echo "wpa_supplicant failed to start; restoring normal networking:"
     sudo cat $logfile 2>/dev/null
-    sudo rm -f $pidfile $dns_pid $conf $uplink_file $wifi_file /run/wpa_supplicant_ap/$wifi
+    sudo rm -f $pidfile $dns_pid $inhibit_pid $conf $uplink_file $wifi_file /run/wpa_supplicant_ap/$wifi
     sudo nft delete table inet ap_router 2>/dev/null
     sudo nmcli device set $wifi managed yes
     return 1
