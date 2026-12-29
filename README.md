@@ -20,7 +20,7 @@
 
 - **Location-Aware Regulatory (LAR):** Intel's `iwlwifi` firmware marks `phy#0` as `self-managed` and flags 5 GHz channels `NO-IR` whenever an interface resets into AP mode.
 - **Channel check order:** Stock `hostapd` inspects channel flags before scanning, hits `Frequency 5180 (primary) not allowed for AP mode, flags: 0x71853 NO-IR`, and exits with `Could not select hw_mode and channel. (-3)`.
-- **6 GHz boundary:** Band 4 (`5955–7115 MHz`) stays flagged `(no IR)` / `PASSIVE-SCAN` for standalone APs in Intel's firmware, and Wi-Fi 6 (non-6E) client devices cannot scan or tune to 6 GHz.
+- **6 GHz boundary (untested):** Although `wpa_supplicant` with `country=US` logs `Channel list changed: 6 GHz was enabled` when refreshing the regulatory list, standalone 6 GHz AP broadcasting was **not tested**. Band 4 (`5955–7115 MHz`) remains flagged `(no IR)` / `PASSIVE-SCAN` (`IR-CONCURRENT`) in Intel's firmware, 6 GHz requires WPA3-SAE (`key_mgmt=SAE` and `ieee80211w=2`) rather than this script's WPA2-PSK config, and Wi-Fi 6 (non-6E) clients cannot scan or tune to 6 GHz.
 
 ## How This Works Around It
 
