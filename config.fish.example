@@ -1,0 +1,9 @@
+# Copy to ~/.config/ap-toggle/config.fish and run: chmod 600 ~/.config/ap-toggle/config.fish
+set -gx AP_TOGGLE_SSID "SpaceBridge"
+set -gx AP_TOGGLE_PSK "replace-with-strong-passphrase"
+
+# Optional overrides (uncomment as needed)
+# set -gx AP_TOGGLE_COUNTRY "US"
+# set -gx AP_TOGGLE_FREQ "5180"
+# set -gx AP_TOGGLE_CENTER_FREQ1 "5210"
+# set -gx AP_TOGGLE_WIFI "wlan0"

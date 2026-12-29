@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Toggle Wi-Fi 6 AP
+Comment=Start or stop the temporary 5 GHz 80 MHz Wi-Fi 6 access point
+Exec=fish -c ap-toggle
+Icon=network-wireless-hotspot
+Terminal=true
+Categories=Network;System;

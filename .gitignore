@@ -1,0 +1,14 @@
+config.fish
+.env
+*.local.fish
+*.conf
+*.pid
+*.log
+*.uplink
+*.wifi
+.DS_Store
+*~
+*.swp
+*.swo
+.vscode/
+.idea/
